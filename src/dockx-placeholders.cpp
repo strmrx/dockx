@@ -479,6 +479,11 @@ public:
 			SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 		topmostApplied = false;
 		hwnd = nullptr;
+		/* a released target ends that window's story: the next target starts
+		   with a clean slate, not an inherited veto or half-spent budget */
+		ownershipVetoed = false;
+		ownedMoveFails = 0;
+		ownAttempts = 0;
 		setMinimumSize(80, 60); /* forget a learned window minimum */
 #endif
 	}
@@ -723,6 +728,7 @@ private:
 	bool owned = false;
 	bool ownershipVetoed = false; /* owned moves proved ineffective; stay on-top */
 	int ownedMoveFails = 0;
+	int ownAttempts = 0; /* adoption tries for the current window; budget, not forever */
 	bool warnedMoveFail = false;
 	int minForgetTicks = 0; /* countdown to forgetting a learned window minimum */
 
@@ -786,9 +792,24 @@ private:
 			   focused lands BEHIND OBS and looks like nothing happened
 			   (Joey's taste-test) */
 			SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+			ownAttempts = 0;
 			obs_log(LOG_INFO, "placeholder %d: window joined OBS's window group", id);
 		} else {
-			obs_log(LOG_INFO, "placeholder %d: window refused OBS ownership, using on-top fallback", id);
+			/* A window that refuses once (elevated app) refuses forever, and
+			   this runs on the 250ms tick: retrying until shutdown ground for
+			   20 minutes straight in a real stream log (2026-09-14, one line
+			   per tick). Say it ONCE, allow a few quiet seconds of retries in
+			   case the refusal was transient (app still starting), then accept
+			   the on-top fallback for this window's lifetime. A recreated
+			   window resets the budget and gets a fresh chance. */
+			if (++ownAttempts == 1)
+				obs_log(LOG_INFO, "placeholder %d: window refused OBS ownership, using on-top fallback", id);
+			if (ownAttempts >= 20) {
+				ownershipVetoed = true;
+				obs_log(LOG_INFO,
+					"placeholder %d: ownership still refused after %d tries, staying on-top for this window",
+					id, ownAttempts);
+			}
 		}
 	}
 
@@ -816,6 +837,7 @@ private:
 			owned = false;
 			ownershipVetoed = false;
 			ownedMoveFails = 0;
+			ownAttempts = 0;
 			setMinimumSize(80, 60);
 			update(); /* hint flips to the waiting message */
 		}

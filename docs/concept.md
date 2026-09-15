@@ -347,6 +347,11 @@ off-thesis: encoders, multi-output, NDI, VST, replay buffer.
   shrink it further), and DockX can't pop a re-docked panel back out (one manual click per
   app restart). A window truly identical to another in title, program AND size stays
   ambiguous by nature -- DockX picks the closest match; a wrong grab is fixed by re-pinning.
+  v0.55.2 fixes an unbounded retry: a window that REFUSES ownership (elevated app) was
+  re-attempted and logged on every 250ms tick until shutdown (StreamAuditX caught ~20
+  minutes of log spam from Joey's 09-14 stream). Now: one log line on first refusal, ~5s
+  of quiet retries for transient cases, then the on-top fallback is accepted for that
+  window's lifetime (budget + veto reset when the window is recreated or the pin retargets).
   v0.32.0 (2026-09-09) adds **MEDIA IN A SPOT** (Joey ask: branding when showing your OBS):
   a placeholder can show a local image, GIF, or looping muted video instead of a pinned
   window (right click > "Show an image or video here", fit/fill/tile modes, persisted as
