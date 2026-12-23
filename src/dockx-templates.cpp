@@ -238,6 +238,7 @@ bool apply(const QString &id, QWidget *)
 
 	/* snapshot first so panels::undoLayout() puts it all back */
 	state().undoState = m->saveState();
+	state().undoHasPanels = false; /* a template never touches the Panels window; neither may its undo */
 
 	m->setDockNestingEnabled(true);
 

@@ -59,10 +59,28 @@ inline bool wireDisplayWindow(gs_init_data &info, quintptr wid)
 #endif
 }
 
+namespace container {
+/* a point-in-time picture of the second-screen "DockX Panels" window: whether
+   it is open, which screen it sits on, which panels it holds and how they are
+   arranged inside. Saved with every dock layout (0.56.0) so applying a layout
+   can bring the window along -- or close it -- in the same one click */
+struct Snapshot {
+	bool open = false;
+	int screen = -1;     /* screen index hint; geometry is the real placement */
+	QStringList docks;   /* stable keys of the panels inside */
+	QByteArray geometry; /* window position + size (saveGeometry) */
+	QByteArray layout;   /* inner nesting arrangement (saveState) */
+};
+} // namespace container
+
 struct Layout {
 	int id = 0;
 	QString name;
 	QByteArray state; /* QMainWindow::saveState blob */
+	/* layouts saved before 0.56.0 carry no Panels info (hasPanels false):
+	   applying one leaves the Panels window exactly as it is, like always */
+	bool hasPanels = false;
+	container::Snapshot panels; /* the Panels window as it was at save time */
 	obs_hotkey_id hotkey = OBS_INVALID_HOTKEY_ID;
 };
 
@@ -205,6 +223,10 @@ struct State {
 	QString sepColor;                     /* separator tint; empty = theme default */
 	QHash<QString, FolderData> folders;   /* scene folders, keyed by collection name */
 	QByteArray undoState;                 /* layout snapshot taken before the last apply */
+	bool undoHasPanels = false;           /* undoState was captured together with a Panels
+	                                         snapshot (a layout apply); other undoState
+	                                         writers leave the Panels window alone */
+	container::Snapshot undoPanels;       /* the Panels window as it was before that apply */
 	std::vector<SourceDockEntry> sourceDocks;
 	int nextSourceDockId = 1;
 	std::vector<int> editDocks; /* ids of the editable Preview docks */
@@ -505,6 +527,14 @@ void assign(const QStringList &dockKeys, int screenIndex); /* pull these panels 
 void sendBack(const QStringList &dockKeys); /* return these panels to the main window */
 QList<panels::DockInfo> contained();        /* key + title of the panels it holds now */
 void restoreFromState();                    /* reopen at launch if it was open (call after load) */
+Snapshot snapshot();                        /* the Panels window right now (open=false if closed) */
+/* make the live window match a snapshot: close it (panels home), or open it on
+   the snapshot's screen, fill it with the snapshot's panels and restore their
+   arrangement. MUST run BEFORE the main window's restoreState so any panel
+   coming home is a main-window child again when its saved spot is applied.
+   If the snapshot's screen is not attached, the window stays closed and every
+   panel stays in the main window (never open a window on a missing monitor) */
+void applySnapshot(const Snapshot &s);
 void shutdown();                            /* release panels + destroy the window (OBS exit) */
 } // namespace container
 

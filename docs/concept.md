@@ -208,6 +208,19 @@ off-thesis: encoders, multi-output, NDI, VST, replay buffer.
   OBS main window first, so OBS never destroys a dock our window still holds and nothing
   is stranded off screen. User close also returns panels + clears the assignment (Joey's
   2026-09-11 call); OBS exit keeps the assignment so it reopens identically next launch.
+  v0.56.0 (2026-12-23, Joey's ask: one saved setup per monitor count, switched in one
+  click): dock layouts now CARRY the Panels window. Every layout save/update snapshots
+  it (open or closed, screen, geometry, which panels, inner arrangement) as a
+  container::Snapshot on the Layout; applying a layout reconciles the window FIRST
+  (container::applySnapshot, before the main-window restoreState so panels coming home
+  are main-window children again when their saved spots apply), then restores the main
+  window -- so "Dual monitor" opens + fills the window on screen 2 and "Single monitor"
+  closes it and brings everything home, one hotkey either way. If the layout's monitor
+  is not attached, the window stays closed and panels stay in the main window (logged,
+  never a window on a missing screen). Layouts saved before 0.56.0 carry no Panels info
+  and leave the window alone, exactly as before. "Undo apply" restores the Panels window
+  too (undoHasPanels; the other undoState writers -- stretch, revert point, templates --
+  clear the flag so their undo never replays a stale Panels snapshot).
 - Project-wide source search -- SHIPPED v0.20 (2026-08-03, demand #13 find-usages +
   Joey ask). New Find tab (first tab in Tools > DockX) + a "DockX: Find source" Tools
   menu item that opens straight to it. One search box scans every scene in the collection

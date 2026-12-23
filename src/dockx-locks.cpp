@@ -88,6 +88,7 @@ bool revertToLockPoint()
 		return false;
 	/* keep an undo so "Undo apply" on the Layouts tab also undoes a revert */
 	state().undoState = m->saveState();
+	state().undoHasPanels = false; /* a revert never touches the Panels window; neither may its undo */
 	bool ok = m->restoreState(state().lockPoint);
 	applyHardLock(); /* restoreState may re-show docks; reassert the freeze */
 	obs_log(LOG_INFO, "reverted docks to lock point (%s)", ok ? "ok" : "restore reported failure");

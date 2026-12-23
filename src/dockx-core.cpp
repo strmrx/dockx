@@ -661,6 +661,16 @@ void stateLoad()
 			l.id = (int)obs_data_get_int(o, "id");
 			l.name = QString::fromUtf8(obs_data_get_string(o, "name"));
 			l.state = QByteArray::fromBase64(obs_data_get_string(o, "state"));
+			l.hasPanels = obs_data_get_bool(o, "has_panels");
+			if (l.hasPanels) {
+				l.panels.open = obs_data_get_bool(o, "panels_open");
+				l.panels.screen = (int)obs_data_get_int(o, "panels_screen");
+				const QString pd = QString::fromUtf8(obs_data_get_string(o, "panels_docks"));
+				if (!pd.isEmpty())
+					l.panels.docks = pd.split(QChar('\n'), Qt::SkipEmptyParts);
+				l.panels.geometry = QByteArray::fromBase64(obs_data_get_string(o, "panels_geometry"));
+				l.panels.layout = QByteArray::fromBase64(obs_data_get_string(o, "panels_layout"));
+			}
 			if (l.id > 0 && !l.name.isEmpty() && !l.state.isEmpty()) {
 				g_state.layouts.push_back(l);
 				Layout &stored = g_state.layouts.back();
@@ -903,6 +913,15 @@ void stateSave()
 		obs_data_set_int(o, "id", l.id);
 		obs_data_set_string(o, "name", l.name.toUtf8().constData());
 		obs_data_set_string(o, "state", l.state.toBase64().constData());
+		obs_data_set_bool(o, "has_panels", l.hasPanels);
+		if (l.hasPanels) {
+			obs_data_set_bool(o, "panels_open", l.panels.open);
+			obs_data_set_int(o, "panels_screen", l.panels.screen);
+			obs_data_set_string(o, "panels_docks",
+					    l.panels.docks.join(QChar('\n')).toUtf8().constData());
+			obs_data_set_string(o, "panels_geometry", l.panels.geometry.toBase64().constData());
+			obs_data_set_string(o, "panels_layout", l.panels.layout.toBase64().constData());
+		}
 		if (l.hotkey != OBS_INVALID_HOTKEY_ID) {
 			obs_data_array_t *hk = obs_hotkey_save(l.hotkey);
 			if (hk) {
@@ -947,6 +966,10 @@ Layout &addLayout(const QString &name, const QByteArray &blob)
 	l.id = g_state.nextId++;
 	l.name = name;
 	l.state = blob;
+	/* every new save also captures the second-screen Panels window (open or
+	   not), so applying this layout later brings the whole setup with it */
+	l.hasPanels = true;
+	l.panels = container::snapshot();
 	g_state.layouts.push_back(l);
 	Layout &stored = g_state.layouts.back();
 	registerHotkey(stored);
@@ -961,6 +984,8 @@ void updateLayout(int id, const QByteArray &blob)
 	if (!l || blob.isEmpty())
 		return;
 	l->state = blob;
+	l->hasPanels = true;
+	l->panels = container::snapshot();
 	stateSave();
 }
 
@@ -1756,6 +1781,14 @@ bool applyLayout(int id)
 	if (!l || !m || l->state.isEmpty())
 		return false;
 	state().undoState = m->saveState();
+	state().undoPanels = container::snapshot();
+	state().undoHasPanels = l->hasPanels; /* only a Panels-aware apply may undo the Panels window */
+	/* layouts saved since 0.56.0 carry the second-screen Panels window too.
+	   Reconcile it FIRST: any panel coming home must be a main-window child
+	   again before restoreState places it. Older layouts (hasPanels false)
+	   leave the window exactly as it is, like always. */
+	if (l->hasPanels)
+		container::applySnapshot(l->panels);
 	bool ok = m->restoreState(l->state);
 	locks::applyHardLock();      /* restoreState can re-show docks; reassert the freeze */
 	monitors::validateVisible(); /* a layout saved for more screens can't strand a dock */
@@ -1770,6 +1803,11 @@ bool undoLayout()
 	if (!m || state().undoState.isEmpty())
 		return false;
 	QByteArray back = m->saveState();
+	if (state().undoHasPanels) {
+		container::Snapshot backPanels = container::snapshot();
+		container::applySnapshot(state().undoPanels);
+		state().undoPanels = backPanels; /* undo the undo covers the Panels window too */
+	}
 	bool ok = m->restoreState(state().undoState);
 	state().undoState = back; /* undo the undo works too */
 	return ok;

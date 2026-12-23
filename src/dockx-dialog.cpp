@@ -737,11 +737,13 @@ void showDialog(const QString &initialTab)
 	QHBoxLayout *lb = new QHBoxLayout();
 	QPushButton *saveBtn = new QPushButton("Save as new", layoutsTab);
 	makePrimary(saveBtn);
-	saveBtn->setToolTip("Save the current dock arrangement as a brand new layout.");
+	saveBtn->setToolTip("Save the current dock arrangement as a brand new layout. The DockX Panels "
+			    "window on your second screen is saved with it, open or closed.");
 	QPushButton *updateBtn = new QPushButton("Update selected", layoutsTab);
 	updateBtn->setToolTip("Overwrite the layout you picked with how your docks sit right now, "
 			      "keeping its name and hotkey. Use this when you tweak a layout you "
-			      "already saved instead of making a new one.");
+			      "already saved instead of making a new one. The DockX Panels window "
+			      "is saved with it too.");
 	updateBtn->setEnabled(false);
 	QPushButton *applyBtn = new QPushButton("Apply", layoutsTab);
 	applyBtn->setToolTip("Rearrange your docks to the selected layout. You can always undo. "
@@ -3416,7 +3418,9 @@ void showDialog(const QString &initialTab)
 	mv->addWidget(groupSub("A single container with full nesting: a tall chat column plus a stacked "
 			       "column beside it, tabs and splits, all on your second monitor. Pick a monitor "
 			       "and one or more docks above, then send them in. It reopens exactly how you left "
-			       "it, and closing it hands every panel back to OBS so nothing is ever lost.",
+			       "it, and closing it hands every panel back to OBS so nothing is ever lost. "
+			       "It also saves into your dock layouts: apply a layout and this window opens, "
+			       "fills, or closes to match it.",
 			       monTab));
 
 	QPushButton *conAdd = new QPushButton("Put selected docks on the second screen", monTab);

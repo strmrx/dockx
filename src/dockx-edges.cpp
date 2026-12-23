@@ -302,6 +302,7 @@ static bool stretchDock(QMainWindow *m, QDockWidget *strip, QList<QDockWidget *>
 	/* a stretch that WORKED but was not what the user meant needs a way
 	   back too: the Layouts tab's Undo apply restores this snapshot */
 	state().undoState = before;
+	state().undoHasPanels = false; /* a stretch never touches the Panels window; neither may its undo */
 	obs_log(LOG_INFO, "edges: stretched '%s' %s a row of %d dock(s)", strip->objectName().toUtf8().constData(),
 		below ? "under" : "over", (int)targets.size());
 	return true;

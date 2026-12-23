@@ -118,6 +118,19 @@ static QDockWidget *findDock(const QString &key)
 	return nullptr;
 }
 
+/* size + center a sensible default window on the target screen */
+static void centerOnScreen(int screenIndex)
+{
+	QScreen *scr = screenForIndex(screenIndex);
+	if (!g_win || !scr)
+		return;
+	const QRect a = scr->availableGeometry();
+	const int w = a.width() * 2 / 3;
+	const int h = a.height() * 4 / 5;
+	g_win->resize(w, h);
+	g_win->move(a.left() + (a.width() - w) / 2, a.top() + (a.height() - h) / 2);
+}
+
 /* create the window (once) and place it on screen. Uses the saved geometry when
    it still lands on a real screen, else sizes a sensible window on the target */
 static void ensureWindow(int screenIndex)
@@ -131,16 +144,8 @@ static void ensureWindow(int screenIndex)
 		if (placed && QGuiApplication::screenAt(g_win->frameGeometry().center()) == nullptr)
 			placed = false; /* saved on a monitor that is no longer attached */
 
-		if (!placed) {
-			QScreen *scr = screenForIndex(screenIndex);
-			if (scr) {
-				const QRect a = scr->availableGeometry();
-				const int w = a.width() * 2 / 3;
-				const int h = a.height() * 4 / 5;
-				g_win->resize(w, h);
-				g_win->move(a.left() + (a.width() - w) / 2, a.top() + (a.height() - h) / 2);
-			}
-		}
+		if (!placed)
+			centerOnScreen(screenIndex);
 	}
 	/* always end up visible: the window may already exist but hidden after a
 	   user close, and a fresh assign should bring it back onto the screen */
@@ -299,6 +304,97 @@ void restoreFromState()
 	g_win->show();
 	g_win->raise();
 	obs_log(LOG_INFO, "DockX container reopened on monitor %d", s.containerScreen + 1);
+}
+
+Snapshot snapshot()
+{
+	Snapshot s;
+	if (!isOpen())
+		return s;
+	s.open = true;
+	s.geometry = g_win->saveGeometry();
+	s.layout = g_win->saveState();
+	QScreen *scr = QGuiApplication::screenAt(g_win->frameGeometry().center());
+	if (scr)
+		s.screen = (int)QGuiApplication::screens().indexOf(scr);
+	for (QDockWidget *d : g_win->findChildren<QDockWidget *>())
+		s.docks << keyOf(d);
+	return s;
+}
+
+void applySnapshot(const Snapshot &s)
+{
+	QMainWindow *m = mainWindow();
+	if (!m)
+		return;
+
+	if (!s.open) {
+		close(); /* closeEvent hands every panel home + clears the assignment */
+		return;
+	}
+
+	/* the layout wants the window on a screen that is not attached right now:
+	   keep every panel in the main window instead of opening a window the user
+	   cannot see. The layout itself is untouched; plug the monitor back in and
+	   apply it again. */
+	const int screenCount = (int)QGuiApplication::screens().size();
+	if (s.screen >= screenCount) {
+		close();
+		obs_log(LOG_INFO,
+			"DockX Panels: layout wants monitor %d but only %d attached; panels stay in the main window",
+			s.screen + 1, screenCount);
+		return;
+	}
+
+	/* phase 1: hand home any panel the snapshot does NOT keep in the window.
+	   This runs before the caller's main-window restoreState, so those docks
+	   are main-window children again when their saved spots are applied */
+	if (g_win) {
+		QStringList back;
+		for (QDockWidget *d : g_win->findChildren<QDockWidget *>())
+			if (!s.docks.contains(keyOf(d)))
+				back << keyOf(d);
+		if (!back.isEmpty())
+			sendBack(back);
+	}
+
+	/* phase 2: open the window where the snapshot had it. ensureWindow places
+	   a NEW window from state().containerGeometry; an existing window keeps
+	   its old spot, so move it explicitly afterwards */
+	state().containerGeometry = s.geometry;
+	ensureWindow(s.screen);
+	if (!s.geometry.isEmpty()) {
+		g_win->restoreGeometry(s.geometry);
+		if (QGuiApplication::screenAt(g_win->frameGeometry().center()) == nullptr)
+			centerOnScreen(s.screen); /* saved spot is off every screen now */
+	}
+
+	/* phase 3: pull the snapshot's panels in (a key that no longer resolves is
+	   simply skipped) and restore their inner arrangement */
+	int pulled = 0;
+	for (const QString &key : s.docks) {
+		QDockWidget *d = findDock(key);
+		if (!d)
+			continue;
+		if (d->parentWidget() != g_win) {
+			g_win->addDockWidget(Qt::LeftDockWidgetArea, d);
+			d->setFloating(false);
+			pulled++;
+		}
+		d->show();
+	}
+	if (!s.layout.isEmpty())
+		g_win->restoreState(s.layout);
+	g_win->show();
+	g_win->raise();
+
+	State &st = state();
+	st.containerOpen = true;
+	st.containerDocks = s.docks;
+	captureGeometry();
+	stateSave();
+	obs_log(LOG_INFO, "DockX Panels: layout opened the window with %d panel(s) (%d pulled in)",
+		(int)s.docks.size(), pulled);
 }
 
 void shutdown()
