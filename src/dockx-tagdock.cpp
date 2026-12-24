@@ -105,9 +105,8 @@ public:
 			row->setContextMenuPolicy(Qt::CustomContextMenu);
 			QObject::connect(row, &QWidget::customContextMenuRequested, row, [row, t](const QPoint &p) {
 				QMenu menu(row);
-				QObject::connect(menu.addAction(QString("Lock all \"%1\"").arg(t)),
-						 &QAction::triggered, row,
-						 [t]() { tags::applyBulkByTag(t, tags::LOCK); });
+				QObject::connect(menu.addAction(QString("Lock all \"%1\"").arg(t)), &QAction::triggered,
+						 row, [t]() { tags::applyBulkByTag(t, tags::LOCK); });
 				QObject::connect(menu.addAction(QString("Unlock all \"%1\"").arg(t)),
 						 &QAction::triggered, row,
 						 [t]() { tags::applyBulkByTag(t, tags::UNLOCK); });

@@ -109,9 +109,9 @@ struct PlaceholderEntry {
 	int pinH = 0;
 	bool seamless = false;     /* strip the pinned window's title bar + border while pinned */
 	bool hideTitleBar = false; /* hide this dock's OWN title bar so media/content sits snug (no drag handle) */
-	QString mediaPath;     /* local image/GIF/video shown in the spot; empty = none.
+	QString mediaPath;         /* local image/GIF/video shown in the spot; empty = none.
 	                           Mutually exclusive with a pinned window */
-	QString mediaMode;     /* how the media fills the spot: "fit" (default), "fill", "tile" */
+	QString mediaMode;         /* how the media fills the spot: "fit" (default), "fill", "tile" */
 };
 
 /* one captured source state inside a loadout (LoadoutX ported natively) */
@@ -245,8 +245,8 @@ struct State {
 
 	/* source tags: user labels kept by source uuid so they survive a rename */
 	QHash<QString, QStringList> sourceTags;
-	QHash<QString, TagHotkey> tagHotkeys;  /* active per-tag hide/show hotkeys, keyed by lowercased tag */
-	obs_data_t *tagHotkeyBinds = nullptr;  /* saved key bindings (tag -> {hide,show}); keeps parked ones */
+	QHash<QString, TagHotkey> tagHotkeys; /* active per-tag hide/show hotkeys, keyed by lowercased tag */
+	obs_data_t *tagHotkeyBinds = nullptr; /* saved key bindings (tag -> {hide,show}); keeps parked ones */
 
 	/* super-profiles: profile <-> scene collection pairings */
 	std::vector<SuperProfile> superProfiles;
@@ -288,14 +288,14 @@ void removeLayout(int id);
 void renameLayout(int id, const QString &name);
 
 namespace panels {
-void initAfterLoad();   /* one time UI wiring once OBS finished loading */
-void applyNesting();    /* honor state().nesting on the main window */
-void applySearchBars(); /* create/show/hide the injected search boxes */
-void refreshSoon();     /* debounced: reapply colors + active filters */
-void applyDockColors(); /* colored border + title bar per tagged dock */
-void applySeparators(); /* thickness/tint of the lines between docks */
-void applyChrome();     /* opt in accent color over OBS's own controls */
-void applyChromeSoon(); /* delayed reapply, for right after OBS swaps its theme */
+void initAfterLoad();     /* one time UI wiring once OBS finished loading */
+void applyNesting();      /* honor state().nesting on the main window */
+void applySearchBars();   /* create/show/hide the injected search boxes */
+void refreshSoon();       /* debounced: reapply colors + active filters */
+void applyDockColors();   /* colored border + title bar per tagged dock */
+void applySeparators();   /* thickness/tint of the lines between docks */
+void applyChrome();       /* opt in accent color over OBS's own controls */
+void applyChromeSoon();   /* delayed reapply, for right after OBS swaps its theme */
 void autoSceneLayout();   /* apply the layout mapped to the current scene, if any */
 void followProfileLink(); /* on a profile change, load its paired scene collection */
 bool applyLayout(int id);
@@ -521,14 +521,14 @@ void installWatch();    /* listen for monitor unplug; call once after load */
    panel is handed back to the OBS main window first, so a dock is never lost. */
 namespace container {
 bool isOpen();
-void openOn(int screenIndex);               /* create + show the container on that screen */
-void close();                               /* hand panels back to the main window, hide it */
+void openOn(int screenIndex);                              /* create + show the container on that screen */
+void close();                                              /* hand panels back to the main window, hide it */
 void assign(const QStringList &dockKeys, int screenIndex); /* pull these panels into it */
-void sendBack(const QStringList &dockKeys); /* return these panels to the main window */
-QList<panels::DockInfo> contained();        /* key + title of the panels it holds now */
-int currentScreen();                        /* screen index the open window sits on; -1 when closed */
-void restoreFromState();                    /* reopen at launch if it was open (call after load) */
-Snapshot snapshot();                        /* the Panels window right now (open=false if closed) */
+void sendBack(const QStringList &dockKeys);                /* return these panels to the main window */
+QList<panels::DockInfo> contained();                       /* key + title of the panels it holds now */
+int currentScreen();                                       /* screen index the open window sits on; -1 when closed */
+void restoreFromState();                                   /* reopen at launch if it was open (call after load) */
+Snapshot snapshot();                                       /* the Panels window right now (open=false if closed) */
 /* make the live window match a snapshot: close it (panels home), or open it on
    the snapshot's screen, fill it with the snapshot's panels and restore their
    arrangement. MUST run BEFORE the main window's restoreState so any panel
@@ -536,7 +536,7 @@ Snapshot snapshot();                        /* the Panels window right now (open
    If the snapshot's screen is not attached, the window stays closed and every
    panel stays in the main window (never open a window on a missing monitor) */
 void applySnapshot(const Snapshot &s);
-void shutdown();                            /* release panels + destroy the window (OBS exit) */
+void shutdown(); /* release panels + destroy the window (OBS exit) */
 } // namespace container
 
 /* project-wide source search: one index of every source across every scene in
@@ -579,10 +579,10 @@ struct BulkResult {
 	int affected = 0; /* scene items toggled, or sources muted */
 	int scenes = 0;   /* distinct scenes touched (visibility/lock only) */
 };
-QList<SourceInfo> listSources();     /* every taggable source in the current collection, sorted by name */
-QStringList allTags();               /* tags in use on the current sources, sorted */
+QList<SourceInfo> listSources(); /* every taggable source in the current collection, sorted by name */
+QStringList allTags();           /* tags in use on the current sources, sorted */
 QStringList tagsForSource(const QString &uuid);
-QStringList allTagsEverUsed(); /* distinct tags across ALL collections (from saved state, no OBS enum) */
+QStringList allTagsEverUsed();               /* distinct tags across ALL collections (from saved state, no OBS enum) */
 QStringList uuidsForTag(const QString &tag); /* current-collection source uuids carrying this tag */
 void addTagToSources(const QStringList &uuids, const QString &tag);
 void removeTagFromSources(const QStringList &uuids, const QString &tag);

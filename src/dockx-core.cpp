@@ -690,8 +690,8 @@ void stateLoad()
 	g_state.lockPoint = QByteArray::fromBase64(obs_data_get_string(d, "lock_point"));
 	locks::registerHotkeys();
 	locks::loadHotkeys(d);
-	tags::loadHotkeys(d);      /* stash saved per-tag key bindings */
-	tags::reconcileHotkeys();  /* register a Hide/Show hotkey for every saved tag */
+	tags::loadHotkeys(d);     /* stash saved per-tag key bindings */
+	tags::reconcileHotkeys(); /* register a Hide/Show hotkey for every saved tag */
 
 	obs_data_release(d);
 	obs_log(LOG_INFO, "config loaded: %d layouts, %d scene colors", (int)g_state.layouts.size(),
@@ -917,8 +917,7 @@ void stateSave()
 		if (l.hasPanels) {
 			obs_data_set_bool(o, "panels_open", l.panels.open);
 			obs_data_set_int(o, "panels_screen", l.panels.screen);
-			obs_data_set_string(o, "panels_docks",
-					    l.panels.docks.join(QChar('\n')).toUtf8().constData());
+			obs_data_set_string(o, "panels_docks", l.panels.docks.join(QChar('\n')).toUtf8().constData());
 			obs_data_set_string(o, "panels_geometry", l.panels.geometry.toBase64().constData());
 			obs_data_set_string(o, "panels_layout", l.panels.layout.toBase64().constData());
 		}
@@ -1346,8 +1345,7 @@ static QString chromeBlock(const QColor &c)
 		       " #modeSwitch:hover:!pressed.state-active,"
 		       " #broadcastButton:hover:!pressed.state-active"
 		       " { background: %7; color: %2; } ")
-		       .arg(hex, onAccent, tint(60), tint(140), c.darker(120).name(), tint(35),
-			    c.lighter(135).name()) +
+		       .arg(hex, onAccent, tint(60), tint(140), c.darker(120).name(), tint(35), c.lighter(135).name()) +
 	       CHROME_MARK_END;
 }
 
@@ -1768,8 +1766,7 @@ void followProfileLink()
 	QMainWindow *m = mainWindow();
 	if (m)
 		QMetaObject::invokeMethod(
-			m, [t]() { obs_frontend_set_current_scene_collection(t.constData()); },
-			Qt::QueuedConnection);
+			m, [t]() { obs_frontend_set_current_scene_collection(t.constData()); }, Qt::QueuedConnection);
 	else
 		obs_frontend_set_current_scene_collection(t.constData());
 }

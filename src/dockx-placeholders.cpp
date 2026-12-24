@@ -803,7 +803,8 @@ private:
 			   the on-top fallback for this window's lifetime. A recreated
 			   window resets the budget and gets a fresh chance. */
 			if (++ownAttempts == 1)
-				obs_log(LOG_INFO, "placeholder %d: window refused OBS ownership, using on-top fallback", id);
+				obs_log(LOG_INFO, "placeholder %d: window refused OBS ownership, using on-top fallback",
+					id);
 			if (ownAttempts >= 20) {
 				ownershipVetoed = true;
 				obs_log(LOG_INFO,

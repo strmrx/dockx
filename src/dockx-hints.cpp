@@ -214,12 +214,12 @@ void showGuide(QWidget *parent)
 	more->setOpenExternalLinks(true);
 	v->addWidget(more);
 
-	QLabel *support = new QLabel(
-		QString("DockX is free, with everything unlocked. If it earns a spot in your setup, you can "
-			"<a href=\"%1\">support development on Ko-fi</a>. No pressure, and nothing is ever "
-			"locked behind it.")
-			.arg(KOFI_URL),
-		dlg);
+	QLabel *support =
+		new QLabel(QString("DockX is free, with everything unlocked. If it earns a spot in your setup, you can "
+				   "<a href=\"%1\">support development on Ko-fi</a>. No pressure, and nothing is ever "
+				   "locked behind it.")
+				   .arg(KOFI_URL),
+			   dlg);
 	support->setWordWrap(true);
 	support->setOpenExternalLinks(true);
 	support->setTextFormat(Qt::RichText);

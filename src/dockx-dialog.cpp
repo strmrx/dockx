@@ -783,12 +783,11 @@ void showDialog(const QString &initialTab)
 					 layoutList->setCurrentItem(it);
 				 layoutMenu->exec(layoutList->viewport()->mapToGlobal(pos));
 			 });
-	QObject::connect(layoutList, &QListWidget::itemSelectionChanged, applyBtn,
-			 [applyBtn, updateBtn, layoutList]() {
-				 const bool has = layoutList->currentItem() != nullptr;
-				 applyBtn->setEnabled(has);
-				 updateBtn->setEnabled(has);
-			 });
+	QObject::connect(layoutList, &QListWidget::itemSelectionChanged, applyBtn, [applyBtn, updateBtn, layoutList]() {
+		const bool has = layoutList->currentItem() != nullptr;
+		applyBtn->setEnabled(has);
+		updateBtn->setEnabled(has);
+	});
 	QObject::connect(layoutList, &QListWidget::itemDoubleClicked, &dlg,
 			 [](QListWidgetItem *it) { panels::applyLayout(it->data(Qt::UserRole).toInt()); });
 
@@ -1726,8 +1725,10 @@ void showDialog(const QString &initialTab)
 	};
 	tgRescan();
 
-	QObject::connect(tgSearch, &QLineEdit::textChanged, tagsTab, [tgRepopulate](const QString &) { tgRepopulate(); });
-	QObject::connect(tgTagFilter, &QComboBox::currentIndexChanged, tagsTab, [tgRepopulate](int) { tgRepopulate(); });
+	QObject::connect(tgSearch, &QLineEdit::textChanged, tagsTab,
+			 [tgRepopulate](const QString &) { tgRepopulate(); });
+	QObject::connect(tgTagFilter, &QComboBox::currentIndexChanged, tagsTab,
+			 [tgRepopulate](int) { tgRepopulate(); });
 
 	auto tgSelectedUuids = [tgTree]() {
 		QStringList uuids;
@@ -1783,9 +1784,8 @@ void showDialog(const QString &initialTab)
 		}
 		opts.sort(Qt::CaseInsensitive);
 		bool ok = false;
-		const QString tag = QInputDialog::getItem(&dlg, "Remove tag",
-							  "Remove which tag from the selected sources?", opts, 0,
-							  false, &ok);
+		const QString tag = QInputDialog::getItem(
+			&dlg, "Remove tag", "Remove which tag from the selected sources?", opts, 0, false, &ok);
 		if (!ok || tag.isEmpty())
 			return;
 		tags::removeTagFromSources(uuids, tag);
@@ -1996,8 +1996,8 @@ void showDialog(const QString &initialTab)
 	});
 	dsv->addWidget(glowCb);
 	dsv->addWidget(groupSub("A colored border and title bar so you can spot the dock instantly. "
-			       "Glow brightens that border under your mouse.",
-			       dockTab));
+				"Glow brightens that border under your mouse.",
+				dockTab));
 
 	auto selectedDockKeys = [dockListW, &dlg]() -> QStringList {
 		QStringList keys;
@@ -2017,8 +2017,8 @@ void showDialog(const QString &initialTab)
 	exRow->addStretch(1);
 	dsv->addLayout(exRow);
 	dsv->addWidget(groupSub("Tints the dock's content to match. It won't show on video docks; if "
-			       "text gets hard to read, pick a darker tint or clear it.",
-			       dockTab));
+				"text gets hard to read, pick a darker tint or clear it.",
+				dockTab));
 
 	QObject::connect(bgBtn, &QPushButton::clicked, &dlg, [&dlg, selectedDockKeys]() {
 		const QStringList keys = selectedDockKeys();
@@ -2060,9 +2060,9 @@ void showDialog(const QString &initialTab)
 	gradRow->addStretch(1);
 	dsv->addLayout(gradRow);
 	dsv->addWidget(groupSub("Blends the title bar from the dock's color into a second color you "
-			       "pick, so give the dock a color first. Shimmer slowly rocks the "
-			       "blend; Solid title takes the fade off.",
-			       dockTab));
+				"pick, so give the dock a color first. Shimmer slowly rocks the "
+				"blend; Solid title takes the fade off.",
+				dockTab));
 	QObject::connect(gradBtn, &QPushButton::clicked, &dlg, [&dlg, selectedDockKeys]() {
 		const QStringList keys = selectedDockKeys();
 		if (keys.isEmpty())
@@ -3072,8 +3072,7 @@ void showDialog(const QString &initialTab)
 	   OBS terms this tab leans on the hardest (Joey 2026-09-13) */
 	QHBoxLayout *swHead = new QHBoxLayout();
 	swHead->setSpacing(6);
-	swHead->addWidget(tabHead("Switch your OBS profile or scene collection without risking the stream",
-				  swTab));
+	swHead->addWidget(tabHead("Switch your OBS profile or scene collection without risking the stream", swTab));
 	QLabel *swHelp = new QLabel("(?)", swTab);
 	swHelp->setCursor(Qt::WhatsThisCursor);
 	{
@@ -3437,42 +3436,39 @@ void showDialog(const QString &initialTab)
 		QAction *picked = menu.exec(btn->mapToGlobal(QPoint(0, btn->height())));
 		return picked ? picked->data().toInt() : -1;
 	};
-	QObject::connect(monSend, &QPushButton::clicked, monTab,
-			 [chooseMonitor, pickedKeys, monSend, monTab, monReloadAll]() {
-				 const QStringList keys = pickedKeys();
-				 if (keys.isEmpty()) {
-					 QMessageBox::information(monTab->window(), "DockX",
-								  "Pick one or more docks first.");
-					 return;
-				 }
-				 const int idx = chooseMonitor(monSend);
-				 if (idx < 0)
-					 return;
-				 container::assign(keys, idx);
-				 monReloadAll();
-			 });
-	QObject::connect(monFloat, &QPushButton::clicked, monTab,
-			 [chooseMonitor, pickedKeys, monFloat, monTab, monReloadAll]() {
-				 const QStringList keys = pickedKeys();
-				 if (keys.isEmpty()) {
-					 QMessageBox::information(monTab->window(), "DockX",
-								  "Pick one or more docks first.");
-					 return;
-				 }
-				 const int idx = chooseMonitor(monFloat);
-				 if (idx < 0)
-					 return;
-				 monitors::sendDocksToScreen(keys, idx);
-				 monReloadAll();
-			 });
+	QObject::connect(
+		monSend, &QPushButton::clicked, monTab, [chooseMonitor, pickedKeys, monSend, monTab, monReloadAll]() {
+			const QStringList keys = pickedKeys();
+			if (keys.isEmpty()) {
+				QMessageBox::information(monTab->window(), "DockX", "Pick one or more docks first.");
+				return;
+			}
+			const int idx = chooseMonitor(monSend);
+			if (idx < 0)
+				return;
+			container::assign(keys, idx);
+			monReloadAll();
+		});
+	QObject::connect(
+		monFloat, &QPushButton::clicked, monTab, [chooseMonitor, pickedKeys, monFloat, monTab, monReloadAll]() {
+			const QStringList keys = pickedKeys();
+			if (keys.isEmpty()) {
+				QMessageBox::information(monTab->window(), "DockX", "Pick one or more docks first.");
+				return;
+			}
+			const int idx = chooseMonitor(monFloat);
+			if (idx < 0)
+				return;
+			monitors::sendDocksToScreen(keys, idx);
+			monReloadAll();
+		});
 	QObject::connect(monRefresh, &QPushButton::clicked, monTab, monReloadAll);
 	QObject::connect(monRescue, &QPushButton::clicked, monTab, [monTab, monReloadAll]() {
 		const int n = monitors::rescueStrayDocks();
 		monReloadAll();
-		const QString msg =
-			n == 0 ? QString("No off screen docks found. Everything is "
-					 "already in view.")
-			       : QString("Brought %1 dock%2 back into view.").arg(n).arg(n == 1 ? "" : "s");
+		const QString msg = n == 0 ? QString("No off screen docks found. Everything is "
+						     "already in view.")
+					   : QString("Brought %1 dock%2 back into view.").arg(n).arg(n == 1 ? "" : "s");
 		QMessageBox::information(monTab->window(), "DockX", msg);
 	});
 
@@ -3543,7 +3539,7 @@ void showDialog(const QString &initialTab)
 			       "you do not use and DockX stays out of your way.",
 			       settingsTab));
 
-	auto addCheck =[settingsTab, sv](const QString &label, bool value, std::function<void(bool)> onChange) {
+	auto addCheck = [settingsTab, sv](const QString &label, bool value, std::function<void(bool)> onChange) {
 		QCheckBox *c = new QCheckBox(label, settingsTab);
 		c->setChecked(value);
 		QObject::connect(c, &QCheckBox::toggled, settingsTab, [onChange](bool v) {

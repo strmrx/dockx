@@ -59,7 +59,7 @@ public:
 		setObjectName("dockx_container_window");
 		setWindowTitle("DockX Panels");
 		setAttribute(Qt::WA_DeleteOnClose, false); /* we own the lifetime */
-		setAttribute(Qt::WA_QuitOnClose, false);    /* closing it never quits OBS */
+		setAttribute(Qt::WA_QuitOnClose, false);   /* closing it never quits OBS */
 		setDockNestingEnabled(true);
 		setDockOptions(QMainWindow::AllowNestedDocks | QMainWindow::AllowTabbedDocks |
 			       QMainWindow::AnimatedDocks | QMainWindow::GroupedDragging);
@@ -425,8 +425,8 @@ void applySnapshot(const Snapshot &s)
 	st.containerDocks = s.docks;
 	captureGeometry();
 	stateSave();
-	obs_log(LOG_INFO, "DockX Panels: layout opened the window with %d panel(s) (%d pulled in)",
-		(int)s.docks.size(), pulled);
+	obs_log(LOG_INFO, "DockX Panels: layout opened the window with %d panel(s) (%d pulled in)", (int)s.docks.size(),
+		pulled);
 }
 
 void shutdown()
