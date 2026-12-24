@@ -1788,9 +1788,16 @@ bool applyLayout(int id)
 	   knows their saved spots. Reconcile FIRST: a panel coming home must be
 	   a main-window child again before restoreState places it. */
 	container::applySnapshot(l->panels);
+	/* settle the layout between the reparent and the restore, and again after:
+	   doing both in one breath can leave Qt painting docks over the menu bar
+	   row until something forces a relayout (Joey's 2026-12-23 screenshot) */
+	if (m->layout())
+		m->layout()->activate();
 	bool ok = m->restoreState(l->state);
 	locks::applyHardLock();      /* restoreState can re-show docks; reassert the freeze */
 	monitors::validateVisible(); /* a layout saved for more screens can't strand a dock */
+	if (m->layout())
+		m->layout()->activate();
 	obs_log(LOG_INFO, "applied layout \"%s\" (%s)", l->name.toUtf8().constData(),
 		ok ? "ok" : "restore reported failure");
 	return ok;
@@ -1806,9 +1813,13 @@ bool undoLayout()
 		container::Snapshot backPanels = container::snapshot();
 		container::applySnapshot(state().undoPanels);
 		state().undoPanels = backPanels; /* undo the undo covers the Panels window too */
+		if (m->layout())
+			m->layout()->activate(); /* settle the reparent before restoring */
 	}
 	bool ok = m->restoreState(state().undoState);
 	state().undoState = back; /* undo the undo works too */
+	if (m->layout())
+		m->layout()->activate();
 	return ok;
 }
 
