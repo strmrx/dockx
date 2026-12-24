@@ -233,6 +233,13 @@ off-thesis: encoders, multi-output, NDI, VST, replay buffer.
   (c) Old float+tile send lives on as "Float loose instead" (same monitor menu); rescue
   button renamed "Rescue lost docks". (d) Panels section reworded ("Inside the DockX
   Panels window") + a "Show me the window" button that raises it when it is hiding.
+  v0.57.1 (2026-12-23, Joey's first 0.57.0 use): closing the Panels window with its own X
+  left the dialog's Monitors tab STALE (still listed the returned docks "inside"; Send
+  back silently did nothing against ghosts). Fix: container::setOnChanged -- the dialog
+  registers a refresh callback (QPointer guarded) fired after every container change
+  (open/close/assign/sendBack/restore/layout apply), cleared at shutdown; sendBack now
+  returns the moved count and the dialog says so honestly when there was nothing to move;
+  empty selection on Send back also gets a message instead of silence.
 - Project-wide source search -- SHIPPED v0.20 (2026-08-03, demand #13 find-usages +
   Joey ask). New Find tab (first tab in Tools > DockX) + a "DockX: Find source" Tools
   menu item that opens straight to it. One search box scans every scene in the collection

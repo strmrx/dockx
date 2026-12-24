@@ -3392,6 +3392,14 @@ void showDialog(const QString &initialTab)
 		monReloadContained();
 	};
 	monReloadAll();
+	/* keep these lists honest even when the Panels window changes behind the
+	   dialog's back: closed with its own X button, or touched by a layout
+	   apply. Without this, a closed window kept listing its old docks and
+	   "Send selected back" silently did nothing (Joey, 2026-12-23) */
+	container::setOnChanged([guard = QPointer<QWidget>(monTab), monReloadAll]() {
+		if (guard)
+			monReloadAll();
+	});
 
 	QHBoxLayout *monBtns = new QHBoxLayout();
 	QPushButton *monSend = new QPushButton("Send to monitor", monTab);
@@ -3506,14 +3514,22 @@ void showDialog(const QString &initialTab)
 	conBtns->addWidget(conClose);
 	mv->addLayout(conBtns);
 
-	QObject::connect(conBack, &QPushButton::clicked, monTab, [monContained, monReloadAll]() {
+	QObject::connect(conBack, &QPushButton::clicked, monTab, [monTab, monContained, monReloadAll]() {
 		QStringList keys;
 		for (QListWidgetItem *it : monContained->selectedItems())
 			keys << it->data(Qt::UserRole).toString();
-		if (keys.isEmpty())
+		if (keys.isEmpty()) {
+			QMessageBox::information(monTab->window(), "DockX",
+						 "Pick one or more docks in the list first.");
 			return;
-		container::sendBack(keys);
+		}
+		const int moved = container::sendBack(keys);
 		monReloadAll();
+		if (!moved)
+			QMessageBox::information(monTab->window(), "DockX",
+						 "Those docks were not in the Panels window anymore, so there "
+						 "was nothing to move. They are already back in OBS, and the "
+						 "lists are fresh now.");
 	});
 	QObject::connect(conShow, &QPushButton::clicked, monTab, [monTab]() {
 		if (container::isOpen())

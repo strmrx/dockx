@@ -50,6 +50,22 @@ static void releaseAllHome();
 
 static bool g_shuttingDown = false; /* true only while OBS is exiting */
 
+/* the dialog's refresh hook: fired after every change to the window so the
+   Monitors tab lists always show the truth, even when the window is closed
+   with its own X button while the dialog sits open */
+static std::function<void()> g_onChanged;
+
+static void notifyChanged()
+{
+	if (g_onChanged && !g_shuttingDown)
+		g_onChanged();
+}
+
+void setOnChanged(std::function<void()> cb)
+{
+	g_onChanged = std::move(cb);
+}
+
 /* the managed window itself: a plain top-level QMainWindow with dock nesting
    turned on and no menu/central content, so assigned docks fill it entirely */
 class ContainerWindow : public QMainWindow {
@@ -87,6 +103,7 @@ protected:
 		s.containerLayout.clear();
 		stateSave();
 		obs_log(LOG_INFO, "DockX container closed; panels returned to the main window");
+		notifyChanged();
 		QMainWindow::closeEvent(e);
 	}
 };
@@ -216,6 +233,7 @@ void openOn(int screenIndex)
 	state().containerOpen = true;
 	captureGeometry();
 	stateSave();
+	notifyChanged();
 }
 
 void close()
@@ -250,14 +268,15 @@ void assign(const QStringList &dockKeys, int screenIndex)
 	g_win->activateWindow();
 	captureGeometry();
 	stateSave();
+	notifyChanged();
 	obs_log(LOG_INFO, "DockX container took in %d panel(s)", added);
 }
 
-void sendBack(const QStringList &dockKeys)
+int sendBack(const QStringList &dockKeys)
 {
 	QMainWindow *m = mainWindow();
 	if (!g_win || !m)
-		return;
+		return 0;
 	int moved = 0;
 	for (const QString &key : dockKeys) {
 		QDockWidget *d = nullptr;
@@ -276,8 +295,10 @@ void sendBack(const QStringList &dockKeys)
 	}
 	captureGeometry();
 	stateSave();
+	notifyChanged();
 	if (moved)
 		obs_log(LOG_INFO, "DockX container sent %d panel(s) back to the main window", moved);
+	return moved;
 }
 
 int currentScreen()
@@ -336,6 +357,7 @@ void restoreFromState()
 	g_win->show();
 	g_win->raise();
 	obs_log(LOG_INFO, "DockX container reopened on monitor %d", s.containerScreen + 1);
+	notifyChanged();
 }
 
 Snapshot snapshot()
@@ -425,6 +447,7 @@ void applySnapshot(const Snapshot &s)
 	st.containerDocks = s.docks;
 	captureGeometry();
 	stateSave();
+	notifyChanged();
 	obs_log(LOG_INFO, "DockX Panels: layout opened the window with %d panel(s) (%d pulled in)", (int)s.docks.size(),
 		pulled);
 }
@@ -436,6 +459,7 @@ void shutdown()
 	   still holds a pointer to. containerOpen/containerDocks stay as-is so the
 	   container reopens exactly like this next launch. */
 	g_shuttingDown = true;
+	g_onChanged = nullptr; /* never call into dialog widgets during teardown */
 	if (!g_win)
 		return;
 	captureGeometry();

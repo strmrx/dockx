@@ -21,6 +21,7 @@ GPL v2, see plugin-main.cpp for the full notice.
 #include <QString>
 #include <QStringList>
 
+#include <functional>
 #include <vector>
 
 class QDockWidget;
@@ -524,11 +525,16 @@ bool isOpen();
 void openOn(int screenIndex);                              /* create + show the container on that screen */
 void close();                                              /* hand panels back to the main window, hide it */
 void assign(const QStringList &dockKeys, int screenIndex); /* pull these panels into it */
-void sendBack(const QStringList &dockKeys);                /* return these panels to the main window */
+int sendBack(const QStringList &dockKeys);                 /* return these panels home; how many moved */
 QList<panels::DockInfo> contained();                       /* key + title of the panels it holds now */
 int currentScreen();                                       /* screen index the open window sits on; -1 when closed */
-void restoreFromState();                                   /* reopen at launch if it was open (call after load) */
-Snapshot snapshot();                                       /* the Panels window right now (open=false if closed) */
+/* the dialog registers a refresh here; it fires after ANY change to the window
+   (opened, closed, panels in or out, a layout touched it), so the Monitors tab
+   lists can never go stale -- the 2026-12-23 bug where a closed window still
+   listed 3 docks "inside" and Send back silently did nothing */
+void setOnChanged(std::function<void()> cb);
+void restoreFromState(); /* reopen at launch if it was open (call after load) */
+Snapshot snapshot();     /* the Panels window right now (open=false if closed) */
 /* make the live window match a snapshot: close it (panels home), or open it on
    the snapshot's screen, fill it with the snapshot's panels and restore their
    arrangement. MUST run BEFORE the main window's restoreState so any panel
