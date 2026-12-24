@@ -1779,13 +1779,15 @@ bool applyLayout(int id)
 		return false;
 	state().undoState = m->saveState();
 	state().undoPanels = container::snapshot();
-	state().undoHasPanels = l->hasPanels; /* only a Panels-aware apply may undo the Panels window */
-	/* layouts saved since 0.56.0 carry the second-screen Panels window too.
-	   Reconcile it FIRST: any panel coming home must be a main-window child
-	   again before restoreState places it. Older layouts (hasPanels false)
-	   leave the window exactly as it is, like always. */
-	if (l->hasPanels)
-		container::applySnapshot(l->panels);
+	state().undoHasPanels = true;
+	/* a layout IS the whole setup (Joey 2026-12-23: "a working layout saved,
+	   you click a button, they go there" -- no re-saving old ones). Layouts
+	   since 0.56.0 carry the second-screen Panels window; one saved before
+	   that carries NO window (panels defaults to closed), so applying it
+	   closes the window and brings every dock home, where this restoreState
+	   knows their saved spots. Reconcile FIRST: a panel coming home must be
+	   a main-window child again before restoreState places it. */
+	container::applySnapshot(l->panels);
 	bool ok = m->restoreState(l->state);
 	locks::applyHardLock();      /* restoreState can re-show docks; reassert the freeze */
 	monitors::validateVisible(); /* a layout saved for more screens can't strand a dock */

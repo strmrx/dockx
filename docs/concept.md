@@ -233,6 +233,13 @@ off-thesis: encoders, multi-output, NDI, VST, replay buffer.
   (c) Old float+tile send lives on as "Float loose instead" (same monitor menu); rescue
   button renamed "Rescue lost docks". (d) Panels section reworded ("Inside the DockX
   Panels window") + a "Show me the window" button that raises it when it is hiding.
+  v0.57.2 (2026-12-23, Joey, hard correction of the 0.56.0 compat rule): applying ANY
+  layout now makes OBS match it completely. A layout saved before 0.56.0 carries no
+  Panels window, so applying it CLOSES the window and brings every dock home, where the
+  layout's own main-window blob places them. The old "leave the window alone" default
+  forced a one-time Update selected on every pre-0.56.0 layout, which Joey hit live and
+  rejected: "a working layout saved, you click a button, they go there." Undo apply
+  always restores the pre-apply Panels state now (undoHasPanels true for every apply).
   v0.57.1 (2026-12-23, Joey's first 0.57.0 use): closing the Panels window with its own X
   left the dialog's Monitors tab STALE (still listed the returned docks "inside"; Send
   back silently did nothing against ghosts). Fix: container::setOnChanged -- the dialog
