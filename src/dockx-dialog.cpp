@@ -12,6 +12,7 @@ GPL v2, see plugin-main.cpp for the full notice.
 #include <QAbstractItemView>
 #include <QBrush>
 #include <QCheckBox>
+#include <QDockWidget>
 #include <QColor>
 #include <QColorDialog>
 #include <QComboBox>
@@ -3307,22 +3308,24 @@ void showDialog(const QString &initialTab)
 	QVBoxLayout *mv = new QVBoxLayout(monTab);
 
 	mv->addWidget(tabHead("Spread your docks across every monitor you own", monTab));
-	mv->addWidget(groupSub("Send docks to any monitor and DockX tiles them there. Save a layout "
-			       "afterward and your multi monitor setup rides along with it. If a "
-			       "monitor gets unplugged, DockX brings any stranded dock back onto your "
-			       "main screen so you never lose one.",
+	mv->addWidget(groupSub("Pick docks below, click Send to monitor, and choose where they go. They "
+			       "land snapped together in a \"DockX Panels\" window on that monitor, and "
+			       "saved layouts carry the whole thing. If a monitor gets unplugged, DockX "
+			       "brings stranded docks back onto your main screen so you never lose one.",
 			       monTab));
 
 	QHBoxLayout *monCols = new QHBoxLayout();
 
 	QVBoxLayout *monLeft = new QVBoxLayout();
-	monLeft->addWidget(new QLabel("Monitors", monTab));
-	QListWidget *monScreens = new QListWidget(monTab);
-	monLeft->addWidget(monScreens, 1);
+	monLeft->addWidget(new QLabel("What is on each monitor", monTab));
+	QListWidget *monOverview = new QListWidget(monTab);
+	monOverview->setSelectionMode(QAbstractItemView::NoSelection);
+	monOverview->setFocusPolicy(Qt::NoFocus);
+	monLeft->addWidget(monOverview, 1);
 	monCols->addLayout(monLeft, 1);
 
 	QVBoxLayout *monRight = new QVBoxLayout();
-	monRight->addWidget(new QLabel("Docks (pick one or more)", monTab));
+	monRight->addWidget(new QLabel("Docks in the OBS window (pick one or more)", monTab));
 	QListWidget *monDocks = new QListWidget(monTab);
 	monDocks->setSelectionMode(QAbstractItemView::ExtendedSelection);
 	monRight->addWidget(monDocks, 1);
@@ -3330,17 +3333,40 @@ void showDialog(const QString &initialTab)
 
 	mv->addLayout(monCols, 1);
 
-	auto monReloadScreens = [monScreens]() {
-		const int keep = monScreens->currentRow();
-		monScreens->clear();
-		for (const monitors::ScreenInfo &s : monitors::listScreens()) {
-			QListWidgetItem *it = new QListWidgetItem(s.label, monScreens);
-			it->setData(Qt::UserRole, s.index);
+	/* one line per attached monitor: where OBS is, where the DockX Panels window
+	   is (and how many docks ride in it), and how many docks float loose there */
+	auto monReloadOverview = [monOverview]() {
+		monOverview->clear();
+		QMainWindow *m = mainWindow();
+		const QList<QScreen *> screens = QGuiApplication::screens();
+		QScreen *obsScr = m ? QGuiApplication::screenAt(m->frameGeometry().center()) : nullptr;
+		const int panelsScr = container::currentScreen();
+		const int panelsCount = container::contained().size();
+		QHash<int, int> floating;
+		if (m) {
+			for (QDockWidget *d : m->findChildren<QDockWidget *>()) {
+				if (!d->isFloating() || !d->isVisible())
+					continue;
+				QScreen *s = QGuiApplication::screenAt(d->frameGeometry().center());
+				if (s)
+					floating[(int)screens.indexOf(s)]++;
+			}
 		}
-		if (keep >= 0 && keep < monScreens->count())
-			monScreens->setCurrentRow(keep);
-		else if (monScreens->count() > 0)
-			monScreens->setCurrentRow(0);
+		for (const monitors::ScreenInfo &s : monitors::listScreens()) {
+			QStringList what;
+			if (obsScr && screens.value(s.index) == obsScr)
+				what << "OBS is here";
+			if (s.index == panelsScr)
+				what << QString("DockX Panels window (%1 dock%2 inside)")
+						.arg(panelsCount)
+						.arg(panelsCount == 1 ? "" : "s");
+			const int fl = floating.value(s.index, 0);
+			if (fl)
+				what << QString("%1 floating dock%2").arg(fl).arg(fl == 1 ? "" : "s");
+			if (what.isEmpty())
+				what << "nothing yet";
+			new QListWidgetItem(s.label + "   ·   " + what.join(" · "), monOverview);
+		}
 	};
 	auto monReloadDocks = [monDocks]() {
 		monDocks->clear();
@@ -3349,7 +3375,7 @@ void showDialog(const QString &initialTab)
 			it->setData(Qt::UserRole, di.key);
 		}
 	};
-	/* panels currently living in the second-screen container (created here so the
+	/* docks currently riding in the DockX Panels window (created here so the
 	   Refresh button can reload it too; added to the layout further down) */
 	QListWidget *monContained = new QListWidget(monTab);
 	monContained->setSelectionMode(QAbstractItemView::ExtendedSelection);
@@ -3361,111 +3387,149 @@ void showDialog(const QString &initialTab)
 			it->setData(Qt::UserRole, di.key);
 		}
 	};
-	monReloadScreens();
-	monReloadDocks();
-	monReloadContained();
+	auto monReloadAll = [monReloadOverview, monReloadDocks, monReloadContained]() {
+		monReloadOverview();
+		monReloadDocks();
+		monReloadContained();
+	};
+	monReloadAll();
 
 	QHBoxLayout *monBtns = new QHBoxLayout();
-	QPushButton *monSend = new QPushButton("Send docks to monitor", monTab);
-	QPushButton *monRescue = new QPushButton("Rescue lost docks to this screen", monTab);
+	QPushButton *monSend = new QPushButton("Send to monitor", monTab);
+	makePrimary(monSend);
+	monSend->setToolTip("Move the picked docks into the DockX Panels window on the monitor you "
+			    "choose. They snap together there just like inside OBS.");
+	QPushButton *monFloat = new QPushButton("Float loose instead", monTab);
+	monFloat->setToolTip("The picked docks float as separate loose windows, tiled on the monitor "
+			     "you choose. No snapping.");
+	QPushButton *monRescue = new QPushButton("Rescue lost docks", monTab);
+	monRescue->setToolTip("Bring any dock sitting off every screen back into view.");
 	QPushButton *monRefresh = new QPushButton("Refresh", monTab);
 	monBtns->addWidget(monSend);
+	monBtns->addWidget(monFloat);
 	monBtns->addWidget(monRescue);
 	monBtns->addStretch(1);
 	monBtns->addWidget(monRefresh);
 	mv->addLayout(monBtns);
 
-	QObject::connect(monRefresh, &QPushButton::clicked, monTab,
-			 [monReloadScreens, monReloadDocks, monReloadContained]() {
-				 monReloadScreens();
-				 monReloadDocks();
-				 monReloadContained();
-			 });
-	QObject::connect(monSend, &QPushButton::clicked, monTab, [monScreens, monDocks]() {
-		QListWidgetItem *si = monScreens->currentItem();
-		if (!si)
-			return;
+	/* both send buttons pop a menu of the attached monitors right under the
+	   click, so the destination is an explicit choice every time -- never a
+	   selection sitting somewhere else deciding where docks go (Joey 2026-12-23,
+	   after three docks "disappeared" into a window on the wrong monitor) */
+	auto pickedKeys = [monDocks]() {
 		QStringList keys;
-		const QList<QListWidgetItem *> sel = monDocks->selectedItems();
-		for (QListWidgetItem *it : sel)
+		for (QListWidgetItem *it : monDocks->selectedItems())
 			keys << it->data(Qt::UserRole).toString();
-		if (keys.isEmpty())
-			return;
-		monitors::sendDocksToScreen(keys, si->data(Qt::UserRole).toInt());
-	});
-	QObject::connect(monRescue, &QPushButton::clicked, monTab, [monTab]() {
+		return keys;
+	};
+	auto chooseMonitor = [monTab](QPushButton *btn) -> int {
+		QMenu menu(monTab);
+		QMainWindow *m = mainWindow();
+		QScreen *obsScr = m ? QGuiApplication::screenAt(m->frameGeometry().center()) : nullptr;
+		const QList<QScreen *> screens = QGuiApplication::screens();
+		for (const monitors::ScreenInfo &s : monitors::listScreens()) {
+			QString label = s.label;
+			if (obsScr && screens.value(s.index) == obsScr)
+				label += "  ·  where OBS is";
+			QAction *a = menu.addAction(label);
+			a->setData(s.index);
+		}
+		QAction *picked = menu.exec(btn->mapToGlobal(QPoint(0, btn->height())));
+		return picked ? picked->data().toInt() : -1;
+	};
+	QObject::connect(monSend, &QPushButton::clicked, monTab,
+			 [chooseMonitor, pickedKeys, monSend, monTab, monReloadAll]() {
+				 const QStringList keys = pickedKeys();
+				 if (keys.isEmpty()) {
+					 QMessageBox::information(monTab->window(), "DockX",
+								  "Pick one or more docks first.");
+					 return;
+				 }
+				 const int idx = chooseMonitor(monSend);
+				 if (idx < 0)
+					 return;
+				 container::assign(keys, idx);
+				 monReloadAll();
+			 });
+	QObject::connect(monFloat, &QPushButton::clicked, monTab,
+			 [chooseMonitor, pickedKeys, monFloat, monTab, monReloadAll]() {
+				 const QStringList keys = pickedKeys();
+				 if (keys.isEmpty()) {
+					 QMessageBox::information(monTab->window(), "DockX",
+								  "Pick one or more docks first.");
+					 return;
+				 }
+				 const int idx = chooseMonitor(monFloat);
+				 if (idx < 0)
+					 return;
+				 monitors::sendDocksToScreen(keys, idx);
+				 monReloadAll();
+			 });
+	QObject::connect(monRefresh, &QPushButton::clicked, monTab, monReloadAll);
+	QObject::connect(monRescue, &QPushButton::clicked, monTab, [monTab, monReloadAll]() {
 		const int n = monitors::rescueStrayDocks();
+		monReloadAll();
 		const QString msg =
 			n == 0 ? QString("No off screen docks found. Everything is "
 					 "already in view.")
-			       : QString("Brought %1 dock%2 back onto this screen.").arg(n).arg(n == 1 ? "" : "s");
+			       : QString("Brought %1 dock%2 back into view.").arg(n).arg(n == 1 ? "" : "s");
 		QMessageBox::information(monTab->window(), "DockX", msg);
 	});
 
-	QLabel *monHint = new QLabel("Tip: pull a dock out of OBS by its title bar to float it, then send it "
-				     "where you want. Auto rescue on an unplug can be turned off in Settings.",
+	QLabel *monHint = new QLabel("Tip: docks sent to a monitor stay together in one tidy window you can "
+				     "rearrange inside. Auto rescue on an unplug can be turned off in Settings.",
 				     monTab);
 	monHint->setWordWrap(true);
 	mv->addWidget(monHint);
 
-	/* ---- Second-screen managed container (demand #14) ---- */
+	/* ---- The DockX Panels window (demand #14) ---- */
 	QFrame *monLine = new QFrame(monTab);
 	monLine->setFrameShape(QFrame::HLine);
 	monLine->setStyleSheet("color: rgba(140,30,255,90);");
 	mv->addWidget(monLine);
 
-	mv->addWidget(tabHead("Or gather panels into one managed window on another screen", monTab));
-	mv->addWidget(groupSub("A single container with full nesting: a tall chat column plus a stacked "
-			       "column beside it, tabs and splits, all on your second monitor. Pick a monitor "
-			       "and one or more docks above, then send them in. It reopens exactly how you left "
-			       "it, and closing it hands every panel back to OBS so nothing is ever lost. "
-			       "It also saves into your dock layouts: apply a layout and this window opens, "
-			       "fills, or closes to match it.",
+	mv->addWidget(tabHead("Inside the DockX Panels window", monTab));
+	mv->addWidget(groupSub("Docks you send to a monitor live together in one window named \"DockX "
+			       "Panels\": they snap, stack, tab and split in there exactly like inside "
+			       "OBS. Saved layouts open, fill, or close it to match. Closing it hands "
+			       "every dock back to OBS, so nothing is ever lost.",
 			       monTab));
 
-	QPushButton *conAdd = new QPushButton("Put selected docks on the second screen", monTab);
-	makePrimary(conAdd);
-	mv->addWidget(conAdd);
-
-	mv->addWidget(new QLabel("In the container:", monTab));
 	mv->addWidget(monContained);
 
 	QHBoxLayout *conBtns = new QHBoxLayout();
 	QPushButton *conBack = new QPushButton("Send selected back to OBS", monTab);
-	QPushButton *conClose = new QPushButton("Close container", monTab);
+	QPushButton *conShow = new QPushButton("Show me the window", monTab);
+	conShow->setToolTip("Bring the DockX Panels window to the front, in case it is hiding "
+			    "behind OBS or another app.");
+	QPushButton *conClose = new QPushButton("Close the window", monTab);
+	conClose->setToolTip("Every dock inside returns to the OBS main window.");
 	conBtns->addWidget(conBack);
+	conBtns->addWidget(conShow);
 	conBtns->addStretch(1);
 	conBtns->addWidget(conClose);
 	mv->addLayout(conBtns);
 
-	QObject::connect(conAdd, &QPushButton::clicked, monTab,
-			 [monScreens, monDocks, monReloadDocks, monReloadContained]() {
-				 QListWidgetItem *si = monScreens->currentItem();
-				 if (!si)
-					 return;
-				 QStringList keys;
-				 for (QListWidgetItem *it : monDocks->selectedItems())
-					 keys << it->data(Qt::UserRole).toString();
-				 if (keys.isEmpty())
-					 return;
-				 container::assign(keys, si->data(Qt::UserRole).toInt());
-				 monReloadDocks();
-				 monReloadContained();
-			 });
-	QObject::connect(conBack, &QPushButton::clicked, monTab, [monContained, monReloadDocks, monReloadContained]() {
+	QObject::connect(conBack, &QPushButton::clicked, monTab, [monContained, monReloadAll]() {
 		QStringList keys;
 		for (QListWidgetItem *it : monContained->selectedItems())
 			keys << it->data(Qt::UserRole).toString();
 		if (keys.isEmpty())
 			return;
 		container::sendBack(keys);
-		monReloadDocks();
-		monReloadContained();
+		monReloadAll();
 	});
-	QObject::connect(conClose, &QPushButton::clicked, monTab, [monReloadDocks, monReloadContained]() {
+	QObject::connect(conShow, &QPushButton::clicked, monTab, [monTab]() {
+		if (container::isOpen())
+			container::openOn(container::currentScreen()); /* re-show + raise where it is */
+		else
+			QMessageBox::information(monTab->window(), "DockX",
+						 "The DockX Panels window is not open right now. Send docks "
+						 "to a monitor to open it.");
+	});
+	QObject::connect(conClose, &QPushButton::clicked, monTab, [monReloadAll]() {
 		container::close();
-		monReloadDocks();
-		monReloadContained();
+		monReloadAll();
 	});
 
 	tabs->addTab(monTab, "Monitors");

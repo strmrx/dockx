@@ -221,6 +221,18 @@ off-thesis: encoders, multi-output, NDI, VST, replay buffer.
   and leave the window alone, exactly as before. "Undo apply" restores the Panels window
   too (undoHasPanels; the other undoState writers -- stretch, revert point, templates --
   clear the flag so their undo never replays a stale Panels snapshot).
+  v0.57.0 (2026-12-23, Joey's first real use: three docks "disappeared" -- they went into
+  the Panels window, which opened on the WRONG monitor behind OBS, because the destination
+  was a list selection far above the button): Monitors tab redesigned monitor-first and
+  the word "container" is gone from the UI. (a) "Send to monitor" (primary) pops a menu of
+  attached monitors UNDER the click -- destination is an explicit choice every time; docks
+  land snapped in the Panels window on THAT monitor. container::forceToScreen makes an
+  explicit pick beat any remembered window position; openOn also raises + activates so the
+  window never hides behind OBS. (b) "What is on each monitor" overview list: per monitor,
+  where OBS is, where the Panels window is (+ dock count), and any loose floating docks.
+  (c) Old float+tile send lives on as "Float loose instead" (same monitor menu); rescue
+  button renamed "Rescue lost docks". (d) Panels section reworded ("Inside the DockX
+  Panels window") + a "Show me the window" button that raises it when it is hiding.
 - Project-wide source search -- SHIPPED v0.20 (2026-08-03, demand #13 find-usages +
   Joey ask). New Find tab (first tab in Tools > DockX) + a "DockX: Find source" Tools
   menu item that opens straight to it. One search box scans every scene in the collection

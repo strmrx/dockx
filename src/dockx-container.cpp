@@ -131,6 +131,26 @@ static void centerOnScreen(int screenIndex)
 	g_win->move(a.left() + (a.width() - w) / 2, a.top() + (a.height() - h) / 2);
 }
 
+/* the user explicitly picked a monitor: the window MUST end up there, keeping
+   its size (clamped to fit) rather than being re-defaulted. A saved position on
+   some other screen never overrides a fresh, explicit choice (Joey 2026-12-23:
+   "if I click send to second monitor, it should go to the second monitor") */
+static void forceToScreen(int screenIndex)
+{
+	if (!g_win || screenIndex < 0)
+		return;
+	QScreen *scr = screenForIndex(screenIndex);
+	if (!scr)
+		return;
+	if (QGuiApplication::screenAt(g_win->frameGeometry().center()) == scr)
+		return; /* already there */
+	const QRect a = scr->availableGeometry();
+	const int w = qMin(g_win->width(), a.width());
+	const int h = qMin(g_win->height(), a.height());
+	g_win->resize(w, h);
+	g_win->move(a.left() + (a.width() - w) / 2, a.top() + (a.height() - h) / 2);
+}
+
 /* create the window (once) and place it on screen. Uses the saved geometry when
    it still lands on a real screen, else sizes a sensible window on the target */
 static void ensureWindow(int screenIndex)
@@ -190,6 +210,9 @@ bool isOpen()
 void openOn(int screenIndex)
 {
 	ensureWindow(screenIndex);
+	forceToScreen(screenIndex); /* an explicit pick beats any remembered spot */
+	g_win->raise();
+	g_win->activateWindow(); /* in FRONT, never hiding behind OBS */
 	state().containerOpen = true;
 	captureGeometry();
 	stateSave();
@@ -206,6 +229,7 @@ void assign(const QStringList &dockKeys, int screenIndex)
 	if (dockKeys.isEmpty())
 		return;
 	ensureWindow(screenIndex);
+	forceToScreen(screenIndex); /* an explicit pick beats any remembered spot */
 	state().containerOpen = true;
 
 	int added = 0;
@@ -254,6 +278,14 @@ void sendBack(const QStringList &dockKeys)
 	stateSave();
 	if (moved)
 		obs_log(LOG_INFO, "DockX container sent %d panel(s) back to the main window", moved);
+}
+
+int currentScreen()
+{
+	if (!isOpen())
+		return -1;
+	QScreen *scr = QGuiApplication::screenAt(g_win->frameGeometry().center());
+	return scr ? (int)QGuiApplication::screens().indexOf(scr) : -1;
 }
 
 QList<panels::DockInfo> contained()

@@ -526,6 +526,7 @@ void close();                               /* hand panels back to the main wind
 void assign(const QStringList &dockKeys, int screenIndex); /* pull these panels into it */
 void sendBack(const QStringList &dockKeys); /* return these panels to the main window */
 QList<panels::DockInfo> contained();        /* key + title of the panels it holds now */
+int currentScreen();                        /* screen index the open window sits on; -1 when closed */
 void restoreFromState();                    /* reopen at launch if it was open (call after load) */
 Snapshot snapshot();                        /* the Panels window right now (open=false if closed) */
 /* make the live window match a snapshot: close it (panels home), or open it on
